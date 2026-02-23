@@ -1,0 +1,19 @@
+[Unit]
+Description=PM2 process manager
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+Environment=PATH=/usr/bin:/usr/local/bin
+Environment=PM2_HOME=/home/www-data/.pm2
+ExecStart=/usr/bin/pm2 resurrect
+ExecReload=/usr/bin/pm2 reload all
+ExecStop=/usr/bin/pm2 kill
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

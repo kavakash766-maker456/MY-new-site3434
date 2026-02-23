@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  emailVerified Boolean   @default(false)
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  wallet        Wallet?
+  twoFactor     TwoFactor?
+  referrals     Referral[]
+  notifications Notification[]
+  jobsPosted    Job[]     @relation("EmployerJobs")
+  jobsWorked    Job[]     @relation("WorkerJobs")
+}
+
+model Wallet {
+  id       String  @id @default(cuid())
+  user     User    @relation(fields: [userId], references: [id])
+  userId   String  @unique
+  balance  Int     @default(0) // cents
+  pending  Int     @default(0) // escrow pending
+}
+
+model Referral {
+  id        String  @id @default(cuid())
+  referrer  User    @relation(fields: [referrerId], references: [id])
+  referrerId String
+  refereeEmail String
+  createdAt DateTime @default(now())
+}
+
+model Job {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  price       Int      // cents
+  currency    String   @default("USD")
+  status      JobStatus @default(PENDING)
+  employer    User     @relation("EmployerJobs", fields: [employerId], references: [id])
+  employerId  String
+  worker      User?    @relation("WorkerJobs", fields: [workerId], references: [id])
+  workerId    String?
+  proofs      Proof[]
+  escrow      Transaction? @relation(fields: [escrowId], references: [id])
+  escrowId    String?
+  createdAt   DateTime @default(now())
+}
+
+model Proof {
+  id        String   @id @default(cuid())
+  job       Job      @relation(fields: [jobId], references: [id])
+  jobId     String
+  url       String
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model Transaction {
+  id         String       @id @default(cuid())
+  type       TransactionType
+  amount     Int // cents
+  currency   String @default("USD")
+  stripeSessionId String? @unique
+  stripePaymentIntentId String?
+  fromUser   User? @relation("FromUser", fields: [fromUserId], references: [id])
+  fromUserId String?
+  toUser     User? @relation("ToUser", fields: [toUserId], references: [id])
+  toUserId   String?
+  job        Job?  @relation(fields: [jobId], references: [id])
+  jobId      String?
+  status     TransactionStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model TwoFactor {
+  id        String @id @default(cuid())
+  user      User   @relation(fields: [userId], references: [id])
+  userId    String @unique
+  secret    String
+  enabled   Boolean @default(false)
+}
+
+model RefreshToken {
+  id          String   @id @default(cuid())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  fingerprint String   @unique
+  revoked     Boolean  @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}
+
+model EmailVerification {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  token     String   @unique
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model WithdrawalRequest {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  amount     Int
+  currency   String   @default("USD")
+  status     TransactionStatus @default(PENDING)
+  approvedBy User?    @relation("ApprovedWithdrawals", fields: [approvedById], references: [id])
+  approvedById String?
+  createdAt  DateTime @default(now())
+}
+
+enum UserRole {
+  USER
+  EMPLOYER
+  ADMIN
+}
+
+enum JobStatus {
+  PENDING
+  APPROVED
+  ACTIVE
+  COMPLETED
+  DISPUTED
+  CANCELLED
+}
+
+enum TransactionType {
+  ESCROW
+  RELEASE
+  WITHDRAWAL
+  COMMISSION
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
